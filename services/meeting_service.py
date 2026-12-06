@@ -21,37 +21,144 @@ def get_active_user(cursor, user_id):
     return dict(user)
 
 
+def attach_meeting_people(cursor, meetings):
+
+    if not meetings:
+        return meetings
+
+    meeting_ids = [meeting["Idpk"] for meeting in meetings]
+
+    placeholders = ",".join("?" for _ in meeting_ids)
+
+    cursor.execute(f"""
+        SELECT
+            mum.MeetingId,
+            mum.UserId,
+            mum.IsOrganizer,
+            u.Name,
+            u.Email
+        FROM MeetingUserMapping mum
+        INNER JOIN Users u
+            ON u.Idpk = mum.UserId
+        WHERE mum.MeetingId IN ({placeholders})
+        AND mum.IsActive = 1
+        ORDER BY mum.IsOrganizer DESC, u.Name
+    """, tuple(meeting_ids))
+
+    mappings = cursor.fetchall()
+
+    people_by_meeting = {}
+
+    for row in mappings:
+
+        meeting_id = row["MeetingId"]
+
+        person = {
+            "user_id": row["UserId"],
+            "name": row["Name"],
+            "email": row["Email"]
+        }
+
+        if meeting_id not in people_by_meeting:
+            people_by_meeting[meeting_id] = {
+                "organizer": None,
+                "participants": []
+            }
+
+        if row["IsOrganizer"]:
+            people_by_meeting[meeting_id]["organizer"] = person
+        else:
+            people_by_meeting[meeting_id]["participants"].append(person)
+
+    # Attach people to each meeting
+    for meeting in meetings:
+
+        meeting_id = meeting["Idpk"]
+
+        people = people_by_meeting.get(
+            meeting_id,
+            {
+                "organizer": None,
+                "participants": []
+            }
+        )
+
+        # Fallback for older meetings without organizer mapping
+        if people["organizer"] is None:
+
+            cursor.execute("""
+                SELECT Idpk, Name, Email
+                FROM Users
+                WHERE Idpk = ?
+            """, (meeting["ScheduledBy"],))
+
+            organizer = cursor.fetchone()
+
+            if organizer:
+                people["organizer"] = {
+                    "user_id": organizer["Idpk"],
+                    "name": organizer["Name"],
+                    "email": organizer["Email"]
+                }
+
+        meeting["organizer"] = people["organizer"]
+        meeting["participants"] = people["participants"]
+
+    return meetings
+
+
+
 # GET - Fetch meetings accessible to the logged-in user
-def get_meetings(user_id):
+
+
+def get_meetings(user_id, start_date=None, end_date=None):
 
     connection = get_db_connection()
 
     try:
         cursor = connection.cursor()
 
-        cursor.execute("""
-            SELECT DISTINCT m.*
+        query = """
+            SELECT m.*
             FROM Meetings m
-            LEFT JOIN MeetingUserMapping mum
-                ON m.Idpk = mum.MeetingId
-                AND mum.IsActive = 1
             WHERE m.IsActive = 1
             AND (
                 m.ScheduledBy = ?
-                OR mum.UserId = ?
+                OR EXISTS (
+                    SELECT 1
+                    FROM MeetingUserMapping mum
+                    WHERE mum.MeetingId = m.Idpk
+                    AND mum.UserId = ?
+                    AND mum.IsActive = 1
+                )
             )
-            ORDER BY m.StartTime DESC
-        """, (user_id, user_id))
+        """
 
-        meetings = cursor.fetchall()
+        params = [user_id, user_id]
 
-        return [dict(meeting) for meeting in meetings]
+        if start_date:
+            query += " AND DATE(m.StartTime) >= DATE(?)"
+            params.append(start_date.isoformat())
+
+        if end_date:
+            query += " AND DATE(m.StartTime) <= DATE(?)"
+            params.append(end_date.isoformat())
+
+        query += " ORDER BY m.StartTime DESC"
+
+        cursor.execute(query, tuple(params))
+
+        meetings = [dict(row) for row in cursor.fetchall()]
+
+        return attach_meeting_people(cursor, meetings)
 
     finally:
         connection.close()
+    
 
 
 # GET - Fetch meeting by ID
+
 def get_meeting_by_id(meeting_id, user_id):
 
     connection = get_db_connection()
@@ -60,25 +167,36 @@ def get_meeting_by_id(meeting_id, user_id):
         cursor = connection.cursor()
 
         cursor.execute("""
-            SELECT DISTINCT m.*
+            SELECT m.*
             FROM Meetings m
-            LEFT JOIN MeetingUserMapping mum
-                ON m.Idpk = mum.MeetingId
-                AND mum.IsActive = 1
             WHERE m.Idpk = ?
             AND m.IsActive = 1
             AND (
                 m.ScheduledBy = ?
-                OR mum.UserId = ?
+                OR EXISTS (
+                    SELECT 1
+                    FROM MeetingUserMapping mum
+                    WHERE mum.MeetingId = m.Idpk
+                    AND mum.UserId = ?
+                    AND mum.IsActive = 1
+                )
             )
         """, (meeting_id, user_id, user_id))
 
-        meeting = cursor.fetchone()
+        row = cursor.fetchone()
 
-        return dict(meeting) if meeting else None
+        if not row:
+            return None
+
+        meetings = [dict(row)]
+
+        result = attach_meeting_people(cursor, meetings)
+
+        return result[0]
 
     finally:
         connection.close()
+
 
 
 # POST - Create a new meeting
@@ -574,6 +692,61 @@ def update_meeting(meeting_id, meeting, user_id):
                         current_time,
                         1 if attendee_id == user_id else 0
                     ))
+
+        
+            # Ensure organizer mapping always exists and is active
+
+            current_time = datetime.now().isoformat()
+
+            cursor.execute("""
+                SELECT Idpk, IsActive
+                FROM MeetingUserMapping
+                WHERE MeetingId = ?
+                AND UserId = ?
+            """, (meeting_id, user_id))
+
+            organizer_mapping = cursor.fetchone()
+
+            if organizer_mapping:
+
+                cursor.execute("""
+                    UPDATE MeetingUserMapping
+                    SET IsActive = 1,
+                        IsOrganizer = 1,
+                        ModifiedBy = ?,
+                        ModifiedOn = ?
+                    WHERE Idpk = ?
+                """, (
+                    user_name,
+                    current_time,
+                    organizer_mapping["Idpk"]
+                ))
+
+            else:
+
+                cursor.execute("""
+                    INSERT INTO MeetingUserMapping (
+                        MeetingId,
+                        UserId,
+                        IsActive,
+                        CreatedBy,
+                        CreatedOn,
+                        ModifiedBy,
+                        ModifiedOn,
+                        IsOrganizer
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    meeting_id,
+                    user_id,
+                    1,
+                    user_name,
+                    current_time,
+                    user_name,
+                    current_time,
+                    1
+                ))
+
 
         # Step 12: Commit transaction
         connection.commit()

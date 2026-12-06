@@ -91,3 +91,20 @@ def login(request: UserLogin, response: Response):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Something went wrong during login"
         )
+
+
+@router.post("/logout")
+def logout(response: Response):
+
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        httponly=True,
+        secure=False,
+        samesite="lax"
+    )
+
+    return {
+        "success": True,
+        "message": "Logout successful"
+    }

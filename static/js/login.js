@@ -51,19 +51,20 @@ loginForm.addEventListener("submit", async (event) => {
 
         const data = await response.json();
 
-        if (!response.ok) {
-            throw new Error(
-                typeof data.detail === "string"
-                    ? data.detail
-                    : "Invalid email or password"
-            );
+        console.log("Login status:", response.status);
+        console.log("Login response:", data);
+
+        if (response.ok && data.success) {
+
+            console.log("Login successful. Redirecting to chat...");
+
+            window.location.assign("/chat");
+
+        } else {
+
+            errorMessage.textContent = data.detail || "Login failed";
+
         }
-
-        // Login successful
-        console.log("Login successful!");
-        console.log("API Response:", data);
-
-        alert("Login successful! Check the browser console.");
 
     } catch (error) {
 

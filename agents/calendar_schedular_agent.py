@@ -69,6 +69,44 @@ CREATE_MEETING_TOOL = {
 }
 
 
+GET_MEETINGS_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "get_meetings",
+        "description": (
+            "Retrieve meetings accessible to the currently logged-in user. "
+            "This includes meetings organized by the user and meetings "
+            "where the user is a participant. "
+            "Use date filters when the user asks for meetings on a "
+            "specific date or within a date range. "
+            "If no date filters are provided, retrieve all accessible meetings."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "start_date": {
+                    "type": "string",
+                    "description": (
+                        "Optional start date in YYYY-MM-DD format. "
+                        "Use this to retrieve meetings from this date onwards."
+                    )
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": (
+                        "Optional end date in YYYY-MM-DD format. "
+                        "Use this to retrieve meetings up to and including this date."
+                    )
+                }
+            },
+            "required": [],
+            "additionalProperties": False
+        }
+    }
+}
+
+
+
 
 # run agent function
 
@@ -116,7 +154,7 @@ async def run_agent(
 
         You can:
         - Create meetings
-        - Answer meeting management questions
+        - Retrieve meetings
 
         Rules:
 
@@ -132,6 +170,20 @@ async def run_agent(
         7. Report tool execution results accurately.
         8. Remember and use information provided in earlier
            messages in the current conversation.
+        9. When the user asks to view, list, find, or retrieve meetings,
+            use the get_meetings tool.
+        10. Apply date filters when the user specifies a date or date range.
+        11. If no date is specified, retrieve all meetings accessible
+            to the authenticated user.
+        12. Present the retrieved meetings in a clear and readable format.
+        13. When displaying retrieved meetings, use a clean and structured format.
+        14. Display each meeting separately using headings.
+        15. Do not display raw json
+        16. Segregate each meeting with a meeting title as bold
+        16. Format dates in a human-readable format. For Example 07 December 2026.
+        17. Format times in 12-hour format with AM/PM.
+        18. If some meeting information is unavailable, omit that field instead of displaying null or empty values
+        19. Do not create meetings that have a start date time of past
 
         Be helpful and provide clear responses.
         """
@@ -151,7 +203,10 @@ async def run_agent(
             payload = {
                 "model": OPENROUTER_MODEL,
                 "messages": messages,
-                "tools": [CREATE_MEETING_TOOL],
+                "tools": [
+                    CREATE_MEETING_TOOL,
+                    GET_MEETINGS_TOOL
+                ],
                 "tool_choice": "auto",
                 # "stream": True
             }
@@ -185,19 +240,29 @@ async def run_agent(
                     call["function"]["arguments"]
                 )
 
+                
                 if function_name == "create_meeting":
 
                     tool_result = await execute_create_meeting(
-                        client=client,
-                        meeting_data=arguments,
-                        access_token=access_token
-                    )
+                    client=client,
+                    meeting_data=arguments,
+                    access_token=access_token
+                )
+
+                elif function_name == "get_meetings":
+
+                    tool_result = await execute_get_meetings(
+                    client=client,
+                    meeting_filters=arguments,
+                    access_token=access_token
+                )
 
                 else:
                     tool_result = {
-                        "success": False,
-                        "message": f"Unknown tool: {function_name}"
-                    }
+                    "success": False,
+                    "message": f"Unknown tool: {function_name}"
+                }
+
 
                 messages.append({
                     "role": "tool",
@@ -245,3 +310,45 @@ async def execute_create_meeting(
         }
 
     return response.json()
+
+
+
+
+async def execute_get_meetings(
+    client,
+    meeting_filters,
+    access_token
+):
+
+    params = {}
+
+    if meeting_filters.get("start_date"):
+        params["start_date"] = meeting_filters["start_date"]
+
+    if meeting_filters.get("end_date"):
+        params["end_date"] = meeting_filters["end_date"]
+
+    headers = {
+        "Cookie": f"access_token={access_token}"
+    }
+
+    response = await client.get(
+        f"{API_BASE_URL}/meetings",
+        params=params,
+        headers=headers
+    )
+
+    if response.is_error:
+        try:
+            error_details = response.json()
+        except ValueError:
+            error_details = response.text
+
+        return {
+            "success": False,
+            "status_code": response.status_code,
+            "error": error_details
+        }
+
+    return response.json()
+

@@ -1,5 +1,5 @@
-from fastapi import APIRouter, HTTPException, Depends
-
+from fastapi import APIRouter, HTTPException, Depends, Query
+from datetime import date
 from schemas.meeting_model import MeetingCreate, MeetingUpdate
 from services.meeting_service import (
     get_meetings,
@@ -15,24 +15,42 @@ router = APIRouter()
 
 
 # GET - Fetch all meetings accessible to the logged-in user
+
 @router.get("/meetings")
-def get_meetings_api(
+async def read_meetings(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        result = get_meetings(
-            user_id=current_user["Idpk"]
+        # Get logged-in user's ID from JWT
+        user_id = current_user["Idpk"]
+
+        # Validate date range
+        if start_date and end_date and start_date > end_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Start date cannot be after end date"
+            )
+
+        # Fetch meetings
+        meetings = get_meetings(
+            user_id=user_id,
+            start_date=start_date,
+            end_date=end_date
         )
+
         return {
             "success": True,
-            "data": result
+            "count": len(meetings),
+            "meetings": meetings
         }
 
+    except HTTPException:
+        raise
+
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # GET - Fetch a meeting by ID

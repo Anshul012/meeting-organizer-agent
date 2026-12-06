@@ -1,14 +1,17 @@
 
+
 const chatForm = document.getElementById("chatForm");
 const messageInput = document.getElementById("messageInput");
 const chatMessages = document.getElementById("chatMessages");
 const sendBtn = document.getElementById("sendBtn");
+
 
 // Maintain conversation history
 let conversationHistory = [];
 
 
 // Display a message in the chat window
+
 function addMessage(message, sender) {
 
     const welcomeMessage = document.querySelector(".welcome-message");
@@ -26,7 +29,18 @@ function addMessage(message, sender) {
 
     const messageBubble = document.createElement("div");
     messageBubble.classList.add("message-bubble");
-    messageBubble.textContent = message;
+
+    if (sender === "ai" && window.marked && window.DOMPurify) {
+
+        const formattedHTML = marked.parse(message);
+
+        messageBubble.innerHTML = DOMPurify.sanitize(formattedHTML);
+
+    } else {
+
+        messageBubble.textContent = message;
+
+    }
 
     messageContainer.appendChild(messageBubble);
     chatMessages.appendChild(messageContainer);
@@ -95,8 +109,11 @@ chatForm.addEventListener("submit", async function (event) {
         const agentResponse = data.agent_response;
 
         // Update loading message with actual response
-        loadingMessage.querySelector(".message-bubble").textContent =
-            agentResponse;
+        const responseBubble = loadingMessage.querySelector(".message-bubble");
+
+        responseBubble.innerHTML = DOMPurify.sanitize(
+            marked.parse(agentResponse)
+        );
 
         // Add assistant response to conversation history
         conversationHistory.push({
@@ -142,3 +159,35 @@ messageInput.addEventListener("input", function () {
     this.style.height = Math.min(this.scrollHeight, 130) + "px";
 
 });
+
+
+const logoutBtn = document.getElementById("logoutBtn");
+
+if (logoutBtn) {
+    logoutBtn.addEventListener("click", async function () {
+
+        try {
+            const response = await fetch("/auth/logout", {
+                method: "POST",
+                credentials: "same-origin"
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.detail || "Logout failed");
+            }
+
+            // Clear frontend conversation history
+            conversationHistory = [];
+
+            // Redirect to login page
+            window.location.assign("/login");
+
+        } catch (error) {
+            console.error("Logout Error:", error);
+            alert("Unable to logout. Please try again.");
+        }
+
+    });
+}

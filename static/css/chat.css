@@ -235,3 +235,34 @@ body {
         display: none;
     }
 }
+
+.message-bubble h1,
+.message-bubble h2,
+.message-bubble h3 {
+    margin: 10px 0;
+}
+
+.message-bubble p {
+    margin: 8px 0;
+    line-height: 1.6;
+}
+
+.message-bubble ul,
+.message-bubble ol {
+    padding-left: 22px;
+    margin: 8px 0;
+}
+
+.message-bubble li {
+    margin-bottom: 5px;
+}
+
+.message-bubble strong {
+    font-weight: 700;
+}
+
+.message-bubble hr {
+    border: 0;
+    border-top: 1px solid #ddd;
+    margin: 12px 0;
+}
