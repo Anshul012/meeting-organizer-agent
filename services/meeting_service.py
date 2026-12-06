@@ -1,7 +1,8 @@
 
 from database.database import get_db_connection
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
+IST = timezone(timedelta(hours=5, minutes=30))
 
 # Helper: Get active user details
 def get_active_user(cursor, user_id):
@@ -20,7 +21,7 @@ def get_active_user(cursor, user_id):
 
     return dict(user)
 
-
+# Helper - Retrive the participants for the get call
 def attach_meeting_people(cursor, meetings):
 
     if not meetings:
@@ -107,6 +108,33 @@ def attach_meeting_people(cursor, meetings):
     return meetings
 
 
+# Helper - Data Validations
+
+def validate_meeting_times(start_time, end_time):
+
+    # Treat timezone-naive datetimes as IST
+    if start_time.tzinfo is None:
+        start_time = start_time.replace(tzinfo=IST)
+    else:
+        start_time = start_time.astimezone(IST)
+
+    if end_time.tzinfo is None:
+        end_time = end_time.replace(tzinfo=IST)
+    else:
+        end_time = end_time.astimezone(IST)
+
+    # Get current IST time
+    current_time = datetime.now(IST)
+
+    # Validate start time
+    if start_time <= current_time:
+        raise ValueError("Meeting start time must be in the future.")
+
+    # Validate end time
+    if end_time <= start_time:
+        raise ValueError("Meeting end time must be after start time.")
+
+    return start_time, end_time
 
 # GET - Fetch meetings accessible to the logged-in user
 
@@ -201,6 +229,11 @@ def get_meeting_by_id(meeting_id, user_id):
 
 # POST - Create a new meeting
 def create_meeting(meeting, organizer_id):
+
+    start_time, end_time = validate_meeting_times(
+        meeting.start_time,
+        meeting.end_time
+    )
 
     if meeting.end_time <= meeting.start_time:
         raise ValueError("End time must be after start time")
@@ -312,8 +345,8 @@ def create_meeting(meeting, organizer_id):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             meeting.meeting_name,
-            meeting.start_time.isoformat(),
-            meeting.end_time.isoformat(),
+            start_time.isoformat(),
+            end_time.isoformat(),
             organizer_id,
             1,
             organizer_name,

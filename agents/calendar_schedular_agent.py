@@ -106,6 +106,29 @@ GET_MEETINGS_TOOL = {
 }
 
 
+DELETE_MEETING_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "delete_meeting",
+        "description": (
+            "Delete a meeting by its meeting ID. "
+            "Use this only when the user explicitly requests deletion. "
+            "If the meeting is not uniquely identified, ask the user "
+            "which meeting they want to delete."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "meeting_id": {
+                    "type": "integer",
+                    "description": "The ID of the meeting to delete."
+                }
+            },
+            "required": ["meeting_id"],
+            "additionalProperties": False
+        }
+    }
+}
 
 
 # run agent function
@@ -185,6 +208,42 @@ async def run_agent(
         18. If some meeting information is unavailable, omit that field instead of displaying null or empty values
         19. Do not create meetings that have a start date time of past
 
+        DELETE MEETING WORKFLOW:
+
+        1. Never delete a meeting immediately when the user requests deletion.
+
+        2. First, use the get_meetings tool to identify the meeting.
+
+        3. Once the meeting is identified, show the user its:
+        - Meeting name
+        - Meeting date
+        - Start time
+        - End time
+
+        4. Ask the user explicitly:
+        "Are you sure you want to delete this meeting?"
+
+        5. DO NOT call the delete_meeting tool until the user
+        explicitly confirms the deletion.
+
+        6. If multiple meetings match, ask the user to identify
+        which meeting they want to delete.
+
+        7. If the user says No, Cancel, or otherwise declines,
+        do not delete the meeting.
+
+        8. If the user confirms, delete only the exact meeting
+        that was previously presented for confirmation.
+
+        9. Never assume confirmation from the original deletion request.
+
+        10. If the user changes the selected meeting, restart
+            the identification and confirmation process.
+
+        11. Never invent a meeting ID.
+
+        12. Confirm deletion only after the Delete API succeeds.
+
         Be helpful and provide clear responses.
         """
     }
@@ -205,7 +264,8 @@ async def run_agent(
                 "messages": messages,
                 "tools": [
                     CREATE_MEETING_TOOL,
-                    GET_MEETINGS_TOOL
+                    GET_MEETINGS_TOOL,
+                    DELETE_MEETING_TOOL
                 ],
                 "tool_choice": "auto",
                 # "stream": True
@@ -256,6 +316,17 @@ async def run_agent(
                     meeting_filters=arguments,
                     access_token=access_token
                 )
+
+                
+                elif function_name == "delete_meeting":
+
+                    meeting_id = arguments["meeting_id"]
+
+                    result = await execute_delete_meeting(
+                        client=client,
+                        meeting_id=meeting_id,
+                        access_token=access_token
+                    )
 
                 else:
                     tool_result = {
@@ -352,3 +423,37 @@ async def execute_get_meetings(
 
     return response.json()
 
+
+async def execute_delete_meeting(
+    client,
+    meeting_id,
+    access_token
+):
+    headers = {
+        "Cookie": f"access_token={access_token}"
+    }
+
+    response = await client.delete(
+        f"{API_BASE_URL}/meetings/{meeting_id}",
+        headers=headers
+    )
+
+    try:
+        result = response.json()
+    except ValueError:
+        result = {
+            "success": False,
+            "message": response.text
+        }
+
+    if response.status_code >= 400:
+        return {
+            "success": False,
+            "status_code": response.status_code,
+            "message": result.get(
+                "detail",
+                "Unable to delete the meeting."
+            )
+        }
+
+    return result
