@@ -1,5 +1,5 @@
-
 from fastapi import APIRouter, HTTPException, Depends
+
 from schemas.meeting_model import MeetingCreate, MeetingUpdate
 from services.meeting_service import (
     get_meetings,
@@ -10,12 +10,11 @@ from services.meeting_service import (
 )
 from dependencies.auth import get_current_user
 
+
 router = APIRouter()
-user = "DEV_USER"
 
 
-# GET API - Fetch all meetings
-
+# GET - Fetch all meetings accessible to the logged-in user
 @router.get("/meetings")
 def get_meetings_api(
     current_user: dict = Depends(get_current_user)
@@ -24,16 +23,19 @@ def get_meetings_api(
         result = get_meetings(
             user_id=current_user["Idpk"]
         )
-
         return {
             "success": True,
             "data": result
         }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
 
 
+# GET - Fetch a meeting by ID
 @router.get("/meetings/{meeting_id}")
 def get_meeting_by_id_api(
     meeting_id: int,
@@ -60,28 +62,13 @@ def get_meeting_by_id_api(
         raise
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-
-# GET API - Fetch meeting by ID
-@router.get("/meetings/{meeting_id}")
-def fetch_meeting_by_id(
-    meeting_id: int,
-    current_user: dict = Depends(get_current_user)
-):
-    meeting = get_meeting_by_id(meeting_id)
-
-    if meeting is None:
         raise HTTPException(
-            status_code=404,
-            detail="No Meeting Found"
+            status_code=500,
+            detail=str(e)
         )
 
-    return meeting
 
-
-# POST API - Create a new meeting
+# POST - Create a meeting
 @router.post("/meetings", status_code=201)
 def add_meeting(
     meeting: MeetingCreate,
@@ -89,12 +76,16 @@ def add_meeting(
 ):
     try:
         organizer_id = current_user["Idpk"]
-        created_by = current_user["Name"]
 
-        return create_meeting(
-            meeting,
-            organizer_id
+        result = create_meeting(
+            meeting=meeting,
+            organizer_id=organizer_id
         )
+
+        return {
+            "success": True,
+            "data": result
+        }
 
     except ValueError as e:
         raise HTTPException(
@@ -109,9 +100,8 @@ def add_meeting(
             detail=str(e)
         )
 
-# PUT API - Update meeting
 
-
+# PUT - Update a meeting
 @router.put("/meetings/{meeting_id}")
 def update_meeting_api(
     meeting_id: int,
@@ -137,21 +127,28 @@ def update_meeting_api(
         }
 
     except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(
+            status_code=403,
+            detail=str(e)
+        )
 
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
 
     except HTTPException:
         raise
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
 
 
-
-# DELETE API - Delete meeting
-
+# DELETE - Delete a meeting
 @router.delete("/meetings/{meeting_id}")
 def delete_meeting_api(
     meeting_id: int,
@@ -175,13 +172,22 @@ def delete_meeting_api(
         }
 
     except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(
+            status_code=403,
+            detail=str(e)
+        )
 
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
 
     except HTTPException:
         raise
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )

@@ -72,7 +72,12 @@ CREATE_MEETING_TOOL = {
 
 # run agent function
 
-async def run_agent(user_prompt: str, access_token: str):
+
+async def run_agent(
+    user_prompt: str,
+    access_token: str,
+    conversation_history: list[dict]
+):
 
     if not OPENROUTER_API_KEY:
         raise ValueError("OpenRouter API key is missing")
@@ -85,7 +90,7 @@ async def run_agent(user_prompt: str, access_token: str):
         "Content-Type": "application/json"
     }
 
-    # Setting up todays date as the agent do not know what date is today
+    # Setting up today's date and time in IST
     from datetime import datetime, timezone, timedelta
 
     IST = timezone(timedelta(hours=5, minutes=30))
@@ -93,42 +98,49 @@ async def run_agent(user_prompt: str, access_token: str):
     current_date = current_datetime.strftime("%Y-%m-%d")
     current_time = current_datetime.strftime("%H:%M:%S")
 
+    # System instructions
+    system_message = {
+        "role": "system",
+        "content": f"""
+        You are an intelligent Meeting Management Assistant.
+
+        Current date: {current_date}
+        Current time: {current_time}
+        Timezone: IST (+05:30)
+
+        You help users manage their meetings.
+
+        Provide concise explanations of the actions you take.
+        Do not expose private internal reasoning.
+        When using tools, summarize the action and its result.
+
+        You can:
+        - Create meetings
+        - Answer meeting management questions
+
+        Rules:
+
+        1. Ask the user for missing meeting information.
+        2. Do not invent participant email addresses.
+        3. Use ISO 8601 date-time format.
+        4. Before creating a meeting, ensure all required
+           information is available.
+        5. The authenticated user is automatically assigned
+           as the meeting organizer.
+        6. Never ask for or provide organizer IDs,
+           user IDs, or audit metadata.
+        7. Report tool execution results accurately.
+        8. Remember and use information provided in earlier
+           messages in the current conversation.
+
+        Be helpful and provide clear responses.
+        """
+    }
+
+    # Reconstruct the conversation
     messages = [
-        {
-            "role": "system",
-            "content": f"""
-            You are an intelligent Meeting Management Assistant.
-
-            Current date: {current_date}
-            Current time: {current_time}
-            Timezone: IST (+05:30)    
-
-            You help users manage their meetings.
-
-            You can:
-            - Create meetings
-            - Answer meeting management questions
-
-            Rules:
-
-            1. Ask the user for missing meeting information.
-            2. Do not invent participant email addresses.
-            3. Use ISO 8601 date-time format.
-            4. Before creating a meeting, ensure all required
-               information is available.
-            5. The authenticated user is automatically assigned
-               as the meeting organizer.
-            6. Never ask for or provide organizer IDs,
-               user IDs, or audit metadata.
-            7. Report tool execution results accurately.
-
-            Be helpful and provide clear responses.
-            """
-        },
-        {
-            "role": "user",
-            "content": user_prompt
-        }
+        system_message,
+        *conversation_history
     ]
 
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -140,7 +152,8 @@ async def run_agent(user_prompt: str, access_token: str):
                 "model": OPENROUTER_MODEL,
                 "messages": messages,
                 "tools": [CREATE_MEETING_TOOL],
-                "tool_choice": "auto"
+                "tool_choice": "auto",
+                # "stream": True
             }
 
             response = await client.post(
@@ -195,9 +208,11 @@ async def run_agent(user_prompt: str, access_token: str):
         return "Unable to complete the requested operation."
 
 
+
 # --------------------------------------------------
 # EXECUTE CREATE MEETING TOOL
 # --------------------------------------------------
+
 
 async def execute_create_meeting(
     client,
@@ -206,7 +221,7 @@ async def execute_create_meeting(
 ):
 
     headers = {
-        "Authorization": f"Bearer {access_token}",
+        "Cookie": f"access_token={access_token}",
         "Content-Type": "application/json"
     }
 

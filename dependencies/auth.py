@@ -1,38 +1,35 @@
 
 import jwt
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import HTTPException, status, Cookie
 
 from database.database import get_db_connection
 from utils.token import JWT_SECRET_KEY, JWT_ALGORITHM
 
 
-# Extract JWT from Authorization header
-bearer_scheme = HTTPBearer()
-
-
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+    access_token: str | None = Cookie(default=None)
 ):
-    token = credentials.credentials
 
     # Standard authentication error
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"}
+        detail="Could not validate credentials"
     )
 
+    # 1. Check whether cookie exists
+    if not access_token:
+        raise credentials_exception
+
     try:
-        # 1. Verify JWT signature and expiration
+        # 2. Verify JWT signature and expiration
         payload = jwt.decode(
-            token,
+            access_token,
             JWT_SECRET_KEY,
             algorithms=[JWT_ALGORITHM]
         )
 
-        # 2. Extract user ID
+        # 3. Extract user ID
         user_id = payload.get("sub")
 
         if user_id is None:
@@ -43,7 +40,7 @@ def get_current_user(
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise credentials_exception
 
-    # 3. Retrieve authenticated user from database
+    # 4. Retrieve authenticated user from database
     connection = get_db_connection()
 
     try:
@@ -65,7 +62,7 @@ def get_current_user(
         if not user:
             raise credentials_exception
 
-        # 4. Return authenticated user details
+        # 5. Return authenticated user details
         return {
             "Idpk": user[0],
             "Name": user[1],
