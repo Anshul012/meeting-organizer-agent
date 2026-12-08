@@ -7,12 +7,13 @@ from api.auth import router as auth_router
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from dependencies.auth import get_current_user
+from core.config import PROJECT_ROOT
 
 app = FastAPI()
 
 app.mount(
     "/static",
-    StaticFiles(directory="static"),
+    StaticFiles(directory=PROJECT_ROOT / "web" / "static"),
     name="static"
 )
 
@@ -28,7 +29,7 @@ async def chat_page(
     )
 
 # Templates
-templates = Jinja2Templates(directory="template")
+templates = Jinja2Templates(directory=PROJECT_ROOT / "web" / "templates")
 
 
 @app.get("/", tags=["Frontend"])

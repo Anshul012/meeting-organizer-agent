@@ -1,3 +1,7 @@
+# This file sets ups the different APIs for the Meeting Table.
+
+import logging
+
 from fastapi import APIRouter, HTTPException, Depends, Query
 from datetime import date
 from schemas.meeting_model import MeetingCreate, MeetingUpdate
@@ -9,12 +13,15 @@ from services.meeting_service import (
     delete_meeting
 )
 from dependencies.auth import get_current_user
+from core.api_errors import internal_server_error
+from core.datetime_utils import validate_date_range
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-# GET - Fetch all meetings accessible to the logged-in user
+# GET API to fetch all the available meetings for the logged-in user in which he is either a attended or the organizer frame.
 
 @router.get("/meetings")
 async def read_meetings(
@@ -23,17 +30,18 @@ async def read_meetings(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        # Get logged-in user's ID from JWT
+        # User id returned from the get_current_user function
         user_id = current_user["Idpk"]
 
-        # Validate date range
-        if start_date and end_date and start_date > end_date:
+        try:
+            validate_date_range(start_date, end_date)
+        except ValueError as error:
             raise HTTPException(
                 status_code=400,
-                detail="Start date cannot be after end date"
-            )
+                detail=str(error)
+            ) from error
 
-        # Fetch meetings
+        # Calling the function to get the meetings
         meetings = get_meetings(
             user_id=user_id,
             start_date=start_date,
@@ -49,11 +57,11 @@ async def read_meetings(
     except HTTPException:
         raise
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise internal_server_error(logger)
 
 
-# GET - Fetch a meeting by ID
+# GET API with the meeting id as a query parameter.
 @router.get("/meetings/{meeting_id}")
 def get_meeting_by_id_api(
     meeting_id: int,
@@ -79,14 +87,11 @@ def get_meeting_by_id_api(
     except HTTPException:
         raise
 
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    except Exception:
+        raise internal_server_error(logger)
 
 
-# POST - Create a meeting
+# POST API to create a new meeting.
 @router.post("/meetings", status_code=201)
 def add_meeting(
     meeting: MeetingCreate,
@@ -111,15 +116,11 @@ def add_meeting(
             detail=str(e)
         )
 
-    except Exception as e:
-        print("ERROR WHILE CREATING MEETING:", str(e))
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    except Exception:
+        raise internal_server_error(logger)
 
 
-# PUT - Update a meeting
+# PUT API to update an existing meeting.
 @router.put("/meetings/{meeting_id}")
 def update_meeting_api(
     meeting_id: int,
@@ -159,11 +160,8 @@ def update_meeting_api(
     except HTTPException:
         raise
 
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    except Exception:
+        raise internal_server_error(logger)
 
 
 # DELETE - Delete a meeting
@@ -204,8 +202,5 @@ def delete_meeting_api(
     except HTTPException:
         raise
 
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    except Exception:
+        raise internal_server_error(logger)

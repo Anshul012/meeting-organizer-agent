@@ -3,7 +3,7 @@ import jwt
 
 from fastapi import HTTPException, status, Cookie
 
-from database.database import get_db_connection
+from database.database import database_session
 from utils.token import JWT_SECRET_KEY, JWT_ALGORITHM
 
 
@@ -41,9 +41,7 @@ def get_current_user(
         raise credentials_exception
 
     # 4. Retrieve authenticated user from database
-    connection = get_db_connection()
-
-    try:
+    with database_session() as connection:
         cursor = connection.cursor()
 
         cursor.execute("""
@@ -62,13 +60,10 @@ def get_current_user(
         if not user:
             raise credentials_exception
 
-        # 5. Return authenticated user details
+        # Return authenticated user details.
         return {
             "Idpk": user[0],
             "Name": user[1],
             "Email": user[2],
             "IsActive": user[3]
         }
-
-    finally:
-        connection.close()

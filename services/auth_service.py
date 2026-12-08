@@ -1,17 +1,14 @@
 
-from database.database import get_db_connection
+from database.database import database_session
 from utils.password import hash_password
-from datetime import datetime
 from utils.password import verify_password
 from utils.token import create_access_token
+from core.datetime_utils import now_iso
 
 
 def register_user(user):
-
-    connection = get_db_connection()
-    cursor = connection.cursor()
-
-    try:
+    with database_session(commit=True) as connection:
+        cursor = connection.cursor()
         # 1. Check whether email already exists
         cursor.execute("""
             SELECT Idpk
@@ -28,7 +25,7 @@ def register_user(user):
         hashed_password = hash_password(user.password)
 
         # 3. Get current timestamp
-        current_time = datetime.now().isoformat()
+        current_time = now_iso()
 
         # 4. Insert user into Users table
         cursor.execute("""
@@ -57,10 +54,7 @@ def register_user(user):
         # 5. Get newly created user ID
         user_id = cursor.lastrowid
 
-        # 6. Commit transaction
-        connection.commit()
-
-        # 7. Return user details (excluding password hash)
+        # Return user details without the password hash.
         return {
             "Idpk": user_id,
             "Name": user.name,
@@ -68,20 +62,9 @@ def register_user(user):
             "IsActive": 1
         }
 
-    except Exception:
-        connection.rollback()
-        raise
-
-    finally:
-        connection.close()
-
-
 def login_user(user):
-
-    connection = get_db_connection()
-    cursor = connection.cursor()
-
-    try:
+    with database_session() as connection:
+        cursor = connection.cursor()
         # 1. Retrieve user using email
         cursor.execute("""
             SELECT
@@ -118,7 +101,7 @@ def login_user(user):
             "sub": str(user_id)
         })
 
-        # 6. Return token and user details
+        # Return token and user details.
         return {
             "access_token": access_token,
             "token_type": "bearer",
@@ -128,6 +111,3 @@ def login_user(user):
                 "Email": email
             }
         }
-
-    finally:
-        connection.close()

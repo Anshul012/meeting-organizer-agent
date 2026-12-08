@@ -65,12 +65,6 @@ chatForm.addEventListener("submit", async function (event) {
     // Display user message
     addMessage(message, "user");
 
-    // Add user message to conversation history
-    conversationHistory.push({
-        role: "user",
-        content: message
-    });
-
     // Clear input
     messageInput.value = "";
     messageInput.style.height = "auto";
@@ -115,7 +109,13 @@ chatForm.addEventListener("submit", async function (event) {
             marked.parse(agentResponse)
         );
 
-        // Add assistant response to conversation history
+        // The API appends the current prompt separately, so add only
+        // completed turns to the history sent by future requests.
+        conversationHistory.push({
+            role: "user",
+            content: message
+        });
+
         conversationHistory.push({
             role: "assistant",
             content: agentResponse
@@ -125,9 +125,6 @@ chatForm.addEventListener("submit", async function (event) {
 
         loadingMessage.querySelector(".message-bubble").textContent =
             "Error: " + error.message;
-
-        // Remove the failed user message from history
-        conversationHistory.pop();
 
         console.error("Chat API Error:", error);
 

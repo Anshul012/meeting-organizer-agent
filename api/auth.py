@@ -1,20 +1,22 @@
 
+import logging
+
 from fastapi import APIRouter, HTTPException, status, Response, Depends
 from schemas.auth import UserRegister, UserLogin
 from services.auth_service import register_user, login_user
 from dependencies.auth import get_current_user
+from core.api_errors import internal_server_error
 
 router = APIRouter(
     prefix="/auth",
     tags=["Authentication"]
 )
+logger = logging.getLogger(__name__)
 
 @router.get("/me")
 def get_logged_in_user(
     current_user: dict = Depends(get_current_user)
 ):
-    print("AUTHENTICATED USER:", current_user)
-
     return {
         "success": True,
         "data": current_user
@@ -40,19 +42,7 @@ def register(request: UserRegister):
         )
 
     except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Something went wrong during registration"
-        )
-
-@router.get("/me")
-def get_logged_in_user(
-    current_user: dict = Depends(get_current_user)
-):
-    return {
-        "success": True,
-        "data": current_user
-    }
+        raise internal_server_error(logger)
 
 
 @router.post("/login")
@@ -87,10 +77,7 @@ def login(request: UserLogin, response: Response):
         )
 
     except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Something went wrong during login"
-        )
+        raise internal_server_error(logger)
 
 
 @router.post("/logout")
