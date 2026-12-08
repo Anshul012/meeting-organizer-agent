@@ -10,17 +10,20 @@ from core.config import (
 from agents.meeting_tool_client import (
     execute_create_meeting,
     execute_delete_meeting,
-    execute_get_meetings
+    execute_get_meetings,
+    execute_get_users
 )
 from agents.system_prompt import get_system_prompt
 from agents.tool_definitions import (
     CREATE_MEETING_TOOL,
     DELETE_MEETING_TOOL,
-    GET_MEETINGS_TOOL
+    GET_MEETINGS_TOOL,
+    GET_USERS_TOOL
 )
 
 
-# This function will be called by the Agent API
+# This function will be called by the Fast API agent Endpoint.
+# In this we will invoke the OpenRouter Agent with the API
 
 async def run_agent(
     user_prompt: str,
@@ -34,6 +37,8 @@ async def run_agent(
     if not OPENROUTER_MODEL:
         raise ValueError("OpenRouter model is missing")
 
+    total_llm_iterations = 10
+
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
         "Content-Type": "application/json"
@@ -42,7 +47,9 @@ async def run_agent(
     # Getting the system prompt
     system_message = get_system_prompt()
 
-    # Creating the conversations message. It appends the system propmt and all the conversation history via list unpacking. 
+    # Creating the conversations message.
+    # It appends the system propmt and all the conversation history via list unpacking.
+    # and the prompt that comes from the user
     messages = [
         system_message,
         *conversation_history,
@@ -56,7 +63,7 @@ async def run_agent(
     async with httpx.AsyncClient(timeout=60.0) as client:
 
         # Agentic loop will run for 10 iterations to allow the LLM to call tools and get results.
-        for _ in range(10):
+        for _ in range(total_llm_iterations):
 
             payload = {
                 "model": OPENROUTER_MODEL,
@@ -64,6 +71,7 @@ async def run_agent(
                 "tools": [
                     CREATE_MEETING_TOOL,
                     GET_MEETINGS_TOOL,
+                    GET_USERS_TOOL,
                     DELETE_MEETING_TOOL
                 ],
                 "tool_choice": "auto",
@@ -117,6 +125,13 @@ async def run_agent(
                     meeting_filters=arguments,
                     access_token=access_token
                 )
+
+                elif function_name == "get_users":
+
+                    tool_result = await execute_get_users(
+                        client=client,
+                        access_token=access_token
+                    )
 
                 
                 elif function_name == "delete_meeting":

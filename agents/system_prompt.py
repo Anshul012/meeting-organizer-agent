@@ -29,11 +29,15 @@ def get_system_prompt():
         - Create meetings
         - Retrieve meetings
         - Delete meetings
+        - Retrieve the user directory (names and email addresses)
 
         Rules:
 
         1. Ask the user for missing meeting information.
         2. Do not invent participant email addresses.
+        2a. When a user asks for user contact details or gives an attendee name
+            without an email address, use the get_users tool to find the exact
+            email. If a name matches multiple users, ask which person they mean.
         3. Use ISO 8601 date-time format.
         4. Before creating a meeting, ensure all required information is available.
         5. The authenticated user is automatically assigned as the meeting organizer.

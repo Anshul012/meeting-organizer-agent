@@ -77,6 +77,24 @@ GET_MEETINGS_TOOL = {
     }
 }
 
+GET_USERS_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "get_users",
+        "description": (
+            "Retrieve the names and email addresses of users in the "
+            "directory. Use this when the user asks who is registered or "
+            "when you need to identify an attendee's exact email address."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False
+        }
+    }
+}
+
 DELETE_MEETING_TOOL = {
     "type": "function",
     "function": {

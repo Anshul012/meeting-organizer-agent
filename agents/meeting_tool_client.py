@@ -1,14 +1,19 @@
-import httpx
+# This file contains the functions that is defined as the tool functions for the API.
+# Internally they call the corresponding API endpoints for the meeting table
 
 from core.config import API_BASE_URL
 
 
 def _meeting_url(path):
+    return _api_url("meetings", path)
+
+
+def _api_url(resource, path=""):
     if not API_BASE_URL:
         raise RuntimeError("API_BASE_URL is not configured")
-    return f"{API_BASE_URL.rstrip('/')}/meetings{path}"
+    return f"{API_BASE_URL.rstrip('/')}/{resource}{path}"
 
-
+# Generic error handler function
 def _error_result(response):
     try:
         details = response.json()
@@ -47,6 +52,17 @@ async def execute_get_meetings(client, meeting_filters, access_token):
     response = await client.get(
         _meeting_url(""),
         params=params,
+        headers={"Cookie": f"access_token={access_token}"}
+    )
+
+    if response.is_error:
+        return _error_result(response)
+    return response.json()
+
+
+async def execute_get_users(client, access_token):
+    response = await client.get(
+        _api_url("users"),
         headers={"Cookie": f"access_token={access_token}"}
     )
 

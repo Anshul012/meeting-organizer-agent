@@ -4,6 +4,7 @@ from api.meeting import router as meeting_router
 from api.agent import router as agent_router
 from api.meeting_user_mapping import router as meeting_user_mapping_router
 from api.auth import router as auth_router
+from api.user import router as user_router
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from dependencies.auth import get_current_user
@@ -47,3 +48,4 @@ app.include_router(meeting_router)
 app.include_router(agent_router)
 app.include_router(meeting_user_mapping_router)
 app.include_router(auth_router)
+app.include_router(user_router)
