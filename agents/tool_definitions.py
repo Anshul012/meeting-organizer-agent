@@ -4,7 +4,7 @@ CREATE_MEETING_TOOL = {
         "name": "create_meeting",
         "description": (
             "User this function when there is a need to create a neew meeting."
-            "The logged in user will be the organizer. Inputs like Meeting name, attendies and start and end time are mandatory"
+            "The logged in user will be the organizer. Inputs like Meeting name, attendies and start and end time are mandatory before proceeding"
         ),
         "parameters": {
             "type": "object",
@@ -46,12 +46,10 @@ GET_MEETINGS_TOOL = {
     "function": {
         "name": "get_meetings",
         "description": (
-            "Retrieve meetings accessible to the currently logged-in user. "
-            "This includes meetings organized by the user and meetings "
-            "where the user is a participant. "
-            "Use date filters when the user asks for meetings on a "
-            "specific date or within a date range. "
-            "If no date filters are provided, retrieve all accessible meetings."
+            "Call this tool when there is a need to retrieve certian details against a meeting or when there is a need to fetch all the meetings"
+            "Never display the primary key or the metadata of the meeting to the user"
+            "If asked spcifically then only give those fields which are asked by the user"
+            "If not asked then provide the Meeting Name, Start Time, End Time, Organizer name and description of the meeting along with the name of the participants and the organizer of the meeting"
         ),
         "parameters": {
             "type": "object",
@@ -82,9 +80,9 @@ GET_USERS_TOOL = {
     "function": {
         "name": "get_users",
         "description": (
-            "Retrieve the names and email addresses of users in the "
-            "directory. Use this when the user asks who is registered or "
-            "when you need to identify an attendee's exact email address."
+            "Call this tool when there is a need to retrieve the list of users."
+            "Do not expose primary key or the metadata of the table to the end user."
+            "Only display the names and the email addresses of the users to the end user."
         ),
         "parameters": {
             "type": "object",
@@ -100,10 +98,10 @@ DELETE_MEETING_TOOL = {
     "function": {
         "name": "delete_meeting",
         "description": (
-            "Delete a meeting by its meeting ID. "
-            "Use this only when the user explicitly requests deletion. "
-            "If the meeting is not uniquely identified, ask the user "
-            "which meeting they want to delete."
+            "Use this tool when there is a need to delete a specific meeting."
+            "Use this only when the user explicitly requests deletion."
+            "If the meeting is not uniquely identified, ask the user which meeting they want to delete."
+            "Delete only after user confirms, no need to delete the meeting if the user does not specifically asks for"
         ),
         "parameters": {
             "type": "object",

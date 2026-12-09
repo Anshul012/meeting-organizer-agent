@@ -1,3 +1,5 @@
+# APIs for the user table.
+
 import logging
 
 from fastapi import APIRouter, Depends

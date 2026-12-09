@@ -14,6 +14,7 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 @router.get("/me")
+# Here depends will call the get_current_user function at the time when function evaluate its parameters
 def get_logged_in_user(
     current_user: dict = Depends(get_current_user)
 ):

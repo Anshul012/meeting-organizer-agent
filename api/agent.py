@@ -12,6 +12,7 @@ from core.api_errors import internal_server_error
 
 router = APIRouter(
     prefix="/agent",
+    # tag is used to orgazine the APIs in the FAST API docs
     tags=["Agent"]
 )
 logger = logging.getLogger(__name__)
@@ -27,8 +28,8 @@ class AgentRequest(BaseModel):
     conversation_history: list[ConversationMessage] = []
 
 
-"""End point for the agent to communicate with the user.
-It takes the user prompt and conversation history as input, and returns the agent's response."""
+#End point for the agent to communicate with the user.
+#It takes the user prompt and conversation history as input, and returns the agent's response.
 
 @router.post("/chat")
 async def chat_with_agent(

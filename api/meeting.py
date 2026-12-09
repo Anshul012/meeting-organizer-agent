@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-# GET API to fetch all the available meetings for the logged-in user in which he is either a attended or the organizer frame.
+# GET API to fetch all the available meetings for the logged-in user in which he is either a attendee or the organizer.
 
 @router.get("/meetings")
 async def read_meetings(

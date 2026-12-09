@@ -5,7 +5,7 @@ class MeetingCreate(BaseModel):
     meeting_name: str
     start_time: datetime
     end_time: datetime
-    participants: list[str]  # Participant email addresses
+    participants: list[str]  # Participants email addresses
     description: str | None = None
 
 class MeetingUpdate(BaseModel):

@@ -1,6 +1,6 @@
 import unittest
 
-from services.meeting_participants import (
+from services.meeting_helpers import (
     normalize_participant_emails,
     resolve_participant_ids
 )

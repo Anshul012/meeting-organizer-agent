@@ -3,11 +3,12 @@ from database.database import get_db_connection
 from datetime import datetime
 
 from core.datetime_utils import now_iso, validate_meeting_times
-from services.meeting_participants import (
+from services.meeting_helpers import (
     normalize_participant_emails,
-    resolve_participant_ids
+    resolve_participant_ids,
+    attach_meeting_people,
+    get_active_user
 )
-from services.meeting_presenter import attach_meeting_people, get_active_user
 from repositories.meeting_repository import find_attendee_conflicts
 
 # GET - Fetch meetings accessible to the logged-in user

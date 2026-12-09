@@ -3,7 +3,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-
+#This gets the directory of the current file and goes 2 folders above of the directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -11,6 +11,7 @@ DATABASE_PATH = Path(os.getenv(
     "DATABASE_PATH",
     str(PROJECT_ROOT / "calendar_schedular_agent.db")
 ))
+
 if not DATABASE_PATH.is_absolute():
     DATABASE_PATH = PROJECT_ROOT / DATABASE_PATH
 
